@@ -133,11 +133,13 @@ def list_articles(req: ListArticlesRequest | None = None) -> dict[str, Any]:
         req = ListArticlesRequest()
     # feed_name is an alias for source (declared in some task.yaml).
     source_filter = req.source or req.feed_name
+    if source_filter and source_filter.lower() == "all":
+        source_filter = None
     results = []
     for a in _articles:
         if source_filter and a["source"] != source_filter:
             continue
-        if req.category and a["category"] != req.category:
+        if req.category and req.category.lower() != "all" and a["category"] != req.category:
             continue
         results.append({
             "article_id": a["article_id"],

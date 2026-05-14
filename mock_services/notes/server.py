@@ -67,6 +67,18 @@ class ShareRequest(BaseModel):
     recipients: list[str]
 
 
+def _reference_today():
+    """Return reference 'now' for relative filters — honors MOCK_TODAY env var."""
+    from datetime import datetime as _dt, timezone as _tz
+    mt = os.environ.get("MOCK_TODAY")
+    if mt:
+        try:
+            return _dt.strptime(mt, "%Y-%m-%d").replace(tzinfo=_tz.utc)
+        except ValueError:
+            pass
+    return _dt.now(_tz.utc)
+
+
 def _note_matches_filters(note: dict[str, Any], req: ListRequest) -> bool:
     """Apply optional filters declared in task.yaml."""
     from datetime import datetime as _dt, timezone as _tz, timedelta as _td
@@ -90,7 +102,7 @@ def _note_matches_filters(note: dict[str, Any], req: ListRequest) -> bool:
                 if note_dt > dt + _td(days=1): return False
             except ValueError: pass
         if req.days_back:
-            cutoff = _dt.now(_tz.utc) - _td(days=req.days_back)
+            cutoff = _reference_today() - _td(days=req.days_back)
             if note_dt < cutoff: return False
     return True
 

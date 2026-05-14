@@ -82,11 +82,12 @@ def list_integrations(req: ListIntegrationsRequest | None = None) -> dict[str, A
         req = ListIntegrationsRequest()
     results = []
     for intg in _integrations:
-        if req.status and intg["status"] != req.status:
+        if req.status and req.status.lower() != "all" and intg["status"] != req.status:
             continue
-        if req.type and (intg.get("service","") or "").lower() != req.type.lower():
+        if req.type and req.type.lower() != "all":
             # `type` is a free-form alias mapped to service field
-            continue
+            if (intg.get("service","") or "").lower() != req.type.lower():
+                continue
         # Return summary (without secrets) in list view
         results.append({
             "integration_id": intg["integration_id"],

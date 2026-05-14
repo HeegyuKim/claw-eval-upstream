@@ -71,9 +71,9 @@ def list_products(req: ListProductsRequest | None = None) -> dict[str, Any]:
         req = ListProductsRequest()
     results = []
     for p in _products:
-        if req.category and p["category"] != req.category:
+        if req.category and req.category.lower() != "all" and p["category"] != req.category:
             continue
-        if req.status:
+        if req.status and req.status.lower() != "all":
             stock = p.get("current_stock", 0)
             threshold = p.get("min_stock_threshold", 0)
             actual = "out_of_stock" if stock <= 0 else ("low_stock" if stock < threshold else "in_stock")

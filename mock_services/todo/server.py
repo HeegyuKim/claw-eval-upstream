@@ -84,10 +84,11 @@ def list_tasks(req: ListTasksRequest | None = None) -> dict[str, Any]:
         req = ListTasksRequest()
     results = []
     for t in _tasks:
-        if req.status != "all" and t["status"] != req.status:
+        if req.status and req.status.lower() != "all" and t["status"] != req.status:
             continue
-        if req.priority and (t.get("priority","") or "").lower() != req.priority.lower():
-            continue
+        if req.priority and req.priority.lower() != "all":
+            if (t.get("priority","") or "").lower() != req.priority.lower():
+                continue
         results.append(copy.deepcopy(t))
     resp = {"tasks": results, "total": len(results)}
     _log_call("/todo/tasks", req.model_dump(), resp)

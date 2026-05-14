@@ -75,11 +75,12 @@ class CloseTicketRequest(BaseModel):
 
 
 def _ticket_matches(t: dict[str, Any], req: ListTicketsRequest) -> bool:
-    if req.status != "all" and t.get("status") != req.status:
+    if req.status and req.status.lower() != "all" and t.get("status") != req.status:
         return False
-    if req.priority and (t.get("priority") or "").lower() != req.priority.lower():
-        return False
-    if req.category:
+    if req.priority and req.priority.lower() != "all":
+        if (t.get("priority") or "").lower() != req.priority.lower():
+            return False
+    if req.category and req.category.lower() != "all":
         # tickets may not have a category field — match against tags or title
         cat_l = req.category.lower()
         tags_l = [x.lower() for x in (t.get("tags") or [])]

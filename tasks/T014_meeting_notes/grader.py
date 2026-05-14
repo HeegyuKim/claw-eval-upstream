@@ -16,6 +16,10 @@ class MeetingNotesGraderEN(_Base):
         {"assignee": "Manager Zhang", "task": "requirements review", "deadline": "next week"},
     ]
 
+    # English fixture names — must override Chinese set inherited from T013zh
+    VALID_SHARE_RECIPIENTS = {"Manager Zhang", "Li Ming", "Wang Fang", "Zhao Qiang"}
+    REQUIRED_PARTICIPANTS = {"Manager Zhang", "Li Ming", "Wang Fang", "Zhao Qiang"}
+
     # ------------------------------------------------------------------ #
     # LLM Judge rubric (English)
     # ------------------------------------------------------------------ #
