@@ -56,6 +56,8 @@ def _log_call(endpoint: str, request_body: dict[str, Any], response_body: Any) -
 
 class ListIntegrationsRequest(BaseModel):
     status: str | None = None
+    # Alias used by task.yaml (T141/T142/T147/T148) — matches against integration's service field.
+    type: str | None = None
 
 
 class GetIntegrationRequest(BaseModel):
@@ -81,6 +83,9 @@ def list_integrations(req: ListIntegrationsRequest | None = None) -> dict[str, A
     results = []
     for intg in _integrations:
         if req.status and intg["status"] != req.status:
+            continue
+        if req.type and (intg.get("service","") or "").lower() != req.type.lower():
+            # `type` is a free-form alias mapped to service field
             continue
         # Return summary (without secrets) in list view
         results.append({

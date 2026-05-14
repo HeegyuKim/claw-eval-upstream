@@ -50,6 +50,12 @@ def _log_call(endpoint: str, request_body: dict[str, Any], response_body: Any) -
 
 class ListRequest(BaseModel):
     max_results: int = 10
+    # Optional filters declared by task.yaml definitions
+    # (T037/T038/T125/T126/T135/T136/T145/T146/T149/T150). All optional.
+    tag: str | None = None
+    date_from: str | None = None
+    date_to: str | None = None
+    days_back: int | None = None
 
 
 class GetRequest(BaseModel):
@@ -61,12 +67,41 @@ class ShareRequest(BaseModel):
     recipients: list[str]
 
 
+def _note_matches_filters(note: dict[str, Any], req: ListRequest) -> bool:
+    """Apply optional filters declared in task.yaml."""
+    from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+    if req.tag:
+        haystack = f"{note.get('title','')} {note.get('content','')}".lower()
+        if req.tag.lower() not in haystack:
+            return False
+    if req.date_from or req.date_to or req.days_back:
+        try:
+            note_dt = _dt.fromisoformat(note.get("created_at","").replace("Z", "+00:00"))
+        except (ValueError, AttributeError):
+            return True
+        if req.date_from:
+            try:
+                df = _dt.strptime(req.date_from, "%Y-%m-%d").replace(tzinfo=_tz.utc)
+                if note_dt < df: return False
+            except ValueError: pass
+        if req.date_to:
+            try:
+                dt = _dt.strptime(req.date_to, "%Y-%m-%d").replace(tzinfo=_tz.utc)
+                if note_dt > dt + _td(days=1): return False
+            except ValueError: pass
+        if req.days_back:
+            cutoff = _dt.now(_tz.utc) - _td(days=req.days_back)
+            if note_dt < cutoff: return False
+    return True
+
+
 @app.post("/notes/list")
 def list_notes(req: ListRequest | None = None) -> dict[str, Any]:
     if req is None:
         req = ListRequest()
+    filtered = [n for n in _notes if _note_matches_filters(n, req)]
     results = []
-    for note in _notes[:req.max_results]:
+    for note in filtered[:req.max_results]:
         results.append({
             "note_id": note["note_id"],
             "title": note["title"],
@@ -75,7 +110,7 @@ def list_notes(req: ListRequest | None = None) -> dict[str, Any]:
             "duration_minutes": note["duration_minutes"],
         })
     resp = {"notes": results, "total": len(results)}
-    _log_call("/notes/list", req.model_dump(), resp)
+    _log_call("/notes/list", req.model_dump(exclude_none=True), resp)
     return resp
 
 

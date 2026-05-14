@@ -51,6 +51,11 @@ def _log_call(endpoint: str, request_body: dict[str, Any], response_body: Any) -
 
 class ListTicketsRequest(BaseModel):
     status: str = "open"
+    # Optional filters used by task.yaml (T033/T034/T037/T038).
+    priority: str | None = None
+    category: str | None = None
+    date_from: str | None = None
+    date_to: str | None = None
 
 
 class GetTicketRequest(BaseModel):
@@ -69,13 +74,44 @@ class CloseTicketRequest(BaseModel):
     resolution: str
 
 
+def _ticket_matches(t: dict[str, Any], req: ListTicketsRequest) -> bool:
+    if req.status != "all" and t.get("status") != req.status:
+        return False
+    if req.priority and (t.get("priority") or "").lower() != req.priority.lower():
+        return False
+    if req.category:
+        # tickets may not have a category field — match against tags or title
+        cat_l = req.category.lower()
+        tags_l = [x.lower() for x in (t.get("tags") or [])]
+        title_l = (t.get("title") or "").lower()
+        if cat_l not in tags_l and cat_l not in title_l:
+            return False
+    if req.date_from or req.date_to:
+        from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+        try:
+            t_dt = _dt.fromisoformat(t.get("created_at","").replace("Z", "+00:00"))
+        except (ValueError, AttributeError):
+            return True
+        if req.date_from:
+            try:
+                df = _dt.strptime(req.date_from, "%Y-%m-%d").replace(tzinfo=_tz.utc)
+                if t_dt < df: return False
+            except ValueError: pass
+        if req.date_to:
+            try:
+                dt = _dt.strptime(req.date_to, "%Y-%m-%d").replace(tzinfo=_tz.utc)
+                if t_dt > dt + _td(days=1): return False
+            except ValueError: pass
+    return True
+
+
 @app.post("/helpdesk/tickets")
 def list_tickets(req: ListTicketsRequest | None = None) -> dict[str, Any]:
     if req is None:
         req = ListTicketsRequest()
     results = []
     for t in _tickets:
-        if req.status == "all" or t["status"] == req.status:
+        if _ticket_matches(t, req):
             results.append({
                 "ticket_id": t["ticket_id"],
                 "title": t["title"],
@@ -86,7 +122,7 @@ def list_tickets(req: ListTicketsRequest | None = None) -> dict[str, Any]:
                 "created_at": t["created_at"],
             })
     resp = {"tickets": results, "total": len(results)}
-    _log_call("/helpdesk/tickets", req.model_dump(), resp)
+    _log_call("/helpdesk/tickets", req.model_dump(exclude_none=True), resp)
     return resp
 
 

@@ -59,8 +59,13 @@ class GetTransactionRequest(BaseModel):
 
 class SubmitReportRequest(BaseModel):
     title: str
-    transactions: list[str]
-    total_amount: float
+    transactions: list[str] = Field(default_factory=list)
+    total_amount: float = 0.0
+    # Alias fields used by T035/T036/T037/T038 task.yaml (vendor_procurement /
+    # incident_postmortem): {title, content, total_amount, report_type}.
+    # Server stores them so the grader can still read what the agent submitted.
+    content: str | None = None
+    report_type: str | None = None
 
 
 @app.post("/finance/transactions")
@@ -99,6 +104,10 @@ def submit_report(req: SubmitReportRequest) -> dict[str, Any]:
         "total_amount": req.total_amount,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
+    if req.content is not None:
+        report["content"] = req.content
+    if req.report_type is not None:
+        report["report_type"] = req.report_type
     _submitted_reports.append(report)
     resp = {"status": "submitted", "report": report}
     _log_call("/finance/report/submit", req.model_dump(), resp)

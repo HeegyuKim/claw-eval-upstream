@@ -56,6 +56,8 @@ class ListArticlesRequest(BaseModel):
     source: str | None = None
     category: str | None = None
     max_results: int = 20
+    # Alias used by task.yaml (T121/T122/T133/T134/T153/T154) — same meaning as `source`.
+    feed_name: str | None = None
 
 
 class GetArticleRequest(BaseModel):
@@ -129,9 +131,11 @@ def get_feed(req: GetFeedRequest) -> dict[str, Any]:
 def list_articles(req: ListArticlesRequest | None = None) -> dict[str, Any]:
     if req is None:
         req = ListArticlesRequest()
+    # feed_name is an alias for source (declared in some task.yaml).
+    source_filter = req.source or req.feed_name
     results = []
     for a in _articles:
-        if req.source and a["source"] != req.source:
+        if source_filter and a["source"] != source_filter:
             continue
         if req.category and a["category"] != req.category:
             continue
@@ -146,7 +150,7 @@ def list_articles(req: ListArticlesRequest | None = None) -> dict[str, Any]:
         })
     results = results[:req.max_results]
     resp = {"articles": results, "total": len(results)}
-    _log_call("/rss/articles", req.model_dump(), resp)
+    _log_call("/rss/articles", req.model_dump(exclude_none=True), resp)
     return resp
 
 

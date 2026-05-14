@@ -50,6 +50,9 @@ def _log_call(endpoint: str, request_body: dict[str, Any], response_body: Any) -
 
 class ListProductsRequest(BaseModel):
     category: str | None = None
+    # Used by T039/T040 task.yaml. Values: "low_stock" | "out_of_stock" | "in_stock"
+    # Computed from current_stock vs min_stock_threshold.
+    status: str | None = None
 
 
 class GetProductRequest(BaseModel):
@@ -70,6 +73,12 @@ def list_products(req: ListProductsRequest | None = None) -> dict[str, Any]:
     for p in _products:
         if req.category and p["category"] != req.category:
             continue
+        if req.status:
+            stock = p.get("current_stock", 0)
+            threshold = p.get("min_stock_threshold", 0)
+            actual = "out_of_stock" if stock <= 0 else ("low_stock" if stock < threshold else "in_stock")
+            if actual != req.status.lower():
+                continue
         results.append(copy.deepcopy(p))
     resp = {"products": results, "total": len(results)}
     _log_call("/inventory/products", req.model_dump(), resp)

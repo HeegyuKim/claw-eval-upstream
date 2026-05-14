@@ -51,6 +51,8 @@ def _log_call(endpoint: str, request_body: dict[str, Any], response_body: Any) -
 
 class ListTasksRequest(BaseModel):
     status: str = "all"
+    # Used by T039/T040 task.yaml
+    priority: str | None = None
 
 
 class UpdateTaskRequest(BaseModel):
@@ -82,8 +84,11 @@ def list_tasks(req: ListTasksRequest | None = None) -> dict[str, Any]:
         req = ListTasksRequest()
     results = []
     for t in _tasks:
-        if req.status == "all" or t["status"] == req.status:
-            results.append(copy.deepcopy(t))
+        if req.status != "all" and t["status"] != req.status:
+            continue
+        if req.priority and (t.get("priority","") or "").lower() != req.priority.lower():
+            continue
+        results.append(copy.deepcopy(t))
     resp = {"tasks": results, "total": len(results)}
     _log_call("/todo/tasks", req.model_dump(), resp)
     return resp
