@@ -68,7 +68,12 @@ class ShareRequest(BaseModel):
 
 
 def _reference_today():
-    """Return reference 'now' for relative filters — honors MOCK_TODAY env var."""
+    """Return reference 'now' for relative filters — honors MOCK_TODAY env var.
+
+    Returns None if MOCK_TODAY is unset, so callers can disable relative-time
+    filters rather than cut off against real-world clock (fixtures are usually
+    historical data that would all fall outside a real `now - N days` window).
+    """
     from datetime import datetime as _dt, timezone as _tz
     mt = os.environ.get("MOCK_TODAY")
     if mt:
@@ -76,7 +81,7 @@ def _reference_today():
             return _dt.strptime(mt, "%Y-%m-%d").replace(tzinfo=_tz.utc)
         except ValueError:
             pass
-    return _dt.now(_tz.utc)
+    return None
 
 
 def _note_matches_filters(note: dict[str, Any], req: ListRequest) -> bool:
@@ -102,8 +107,12 @@ def _note_matches_filters(note: dict[str, Any], req: ListRequest) -> bool:
                 if note_dt > dt + _td(days=1): return False
             except ValueError: pass
         if req.days_back:
-            cutoff = _reference_today() - _td(days=req.days_back)
-            if note_dt < cutoff: return False
+            ref = _reference_today()
+            # Without MOCK_TODAY, fixtures are historical — silently skip the
+            # relative-time filter rather than cut everything off.
+            if ref is not None:
+                cutoff = ref - _td(days=req.days_back)
+                if note_dt < cutoff: return False
     return True
 
 
