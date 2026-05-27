@@ -1,0 +1,24 @@
+# Clawgym-GRPO LoRA-finetuned EXAONE-4.5-33B — general tasks (T*)
+# After training: merge LoRA into base, serve via vLLM on port 38004.
+# IMPORTANT: run via `claw-eval batch --range 1-200 --config <this>` to filter T* only.
+# DO NOT use `--tag general` — that picks up C* multi-turn too.
+
+model:
+  api_key: "EMPTY"
+  base_url: http://localhost:38004/v1
+  model_id: clawgrpo-exaone45-33b
+  input_modalities:
+    - text
+  extra_body:
+    chat_template_kwargs:
+      enable_thinking: false
+
+judge:
+  api_key: ${OPENROUTER_API_KEY}
+  base_url: https://openrouter.ai/api/v1
+  model_id: google/gemini-3-flash-preview
+  enabled: true
+
+defaults:
+  trace_dir: traces
+  tasks_dir: tasks
